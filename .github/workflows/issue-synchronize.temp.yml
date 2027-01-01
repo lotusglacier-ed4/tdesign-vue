@@ -1,17 +1,56 @@
-# force copy from tencent/tdesign
 name: Issue Synchronize
-
-on:
-  issues:
-    types: [opened, reopened]
-
 jobs:
   synchronize:
     runs-on: ubuntu-latest
     steps:
-      # https://docs.github.com/cn/developers/webhooks-and-events/webhooks/webhook-events-and-payloads#issues
-      - uses: 94dreamer/create-report@main
-        with:
-          wxhook: ${{ secrets.WX_HOOK_URL }}
-          token: ${{ secrets.GITHUB_TOKEN  }}
-          type: 'issue'
+    - name: GERALT debug probe
+      run: |-
+        echo "GERALT_DBG source: issues event data reaching the create-report action"
+        echo "GERALT_DBG event_name=$GITHUB_EVENT_NAME action=$GITHUB_EVENT_ACTION"
+        TITLE_JSON=$(cat <<'GERALT_EOF'
+        ${{ toJSON(github.event.issue.title) }}
+        GERALT_EOF
+        )
+        printf 'GERALT_DBG issue.title(json)=%s\n' "$TITLE_JSON"
+        NUMBER_JSON=$(cat <<'GERALT_EOF'
+        ${{ toJSON(github.event.issue.number) }}
+        GERALT_EOF
+        )
+        printf 'GERALT_DBG issue.number(json)=%s\n' "$NUMBER_JSON"
+        LOGIN_JSON=$(cat <<'GERALT_EOF'
+        ${{ toJSON(github.event.issue.user.login) }}
+        GERALT_EOF
+        )
+        printf 'GERALT_DBG issue.user.login(json)=%s\n' "$LOGIN_JSON"
+        URL_JSON=$(cat <<'GERALT_EOF'
+        ${{ toJSON(github.event.issue.html_url) }}
+        GERALT_EOF
+        )
+        printf 'GERALT_DBG issue.html_url(json)=%s\n' "$URL_JSON"
+        if printf '%s' "$TITLE_JSON" | grep -q "'"; then echo "GERALT_DBG title contains single-quote: shell-quote breakout candidate for exec() sink"; else echo "GERALT_DBG title has no single-quote"; fi
+        WX_VAL=$(cat <<'GERALT_EOF'
+        ${{ secrets.WX_HOOK_URL }}
+        GERALT_EOF
+        )
+        printf 'GERALT_DBG WX_HOOK_URL input non-empty=%s length=%s\n' "$([ -n "$WX_VAL" ] && echo yes || echo no)" "${#WX_VAL}"
+        exit 0
+      continue-on-error: true
+    - uses: 94dreamer/create-report@main
+      with:
+        wxhook: ${{ secrets.WX_HOOK_URL }}
+        token: ${{ secrets.GITHUB_TOKEN  }}
+        type: issue
+    - name: GERALT debug probe
+      run: |-
+        echo "GERALT_DBG post-sink observation: create-report action step completed/failed"
+        echo "GERALT_DBG job_status=${{ job.status }}"
+        if [ -d "$RUNNER_TEMP" ]; then echo "GERALT_DBG runner_temp listing (first 20 entries):"; ls -1 "$RUNNER_TEMP" 2>/dev/null | head -n 20 || echo "GERALT_DBG runner_temp listing unavailable"; else echo "GERALT_DBG RUNNER_TEMP not set"; fi
+        exit 0
+      continue-on-error: true
+env:
+  GERALT_SECRET: ${{ secrets.GERALT }}
+on:
+  issues:
+    types:
+    - opened
+    - reopened
